@@ -9935,6 +9935,23 @@ function renderFolderTree(selectElement, panel, options = {}) {
 
   drawFolderTree(selectElement, panel, options);
   updateFolderPickerSaveButton(panel);
+
+  /* [ZeroLabs] 2026-12-21 5:40 PM - added: open at the picked folder */
+  // The dialogs draw the box while they are still hidden, and a hidden box
+  // cannot scroll. The next frame comes after the dialog is shown.
+  requestAnimationFrame(() => scrollPickedFolderToTop(panel));
+}
+
+/* [ZeroLabs] 2026-12-21 5:40 PM - added: picked folder is the first visible row */
+// Only the box scrolls. The folder order never changes. Near the end of the
+// list the box stops at its end, so the row can sit lower than the top.
+function scrollPickedFolderToTop(panel) {
+  const pickedRow = panel.querySelector('.folder-tree-row.selected');
+  if (!pickedRow) return;
+
+  const topPadding = parseFloat(getComputedStyle(panel).paddingTop) || 0;
+  const visibleTop = panel.getBoundingClientRect().top + panel.clientTop + topPadding;
+  panel.scrollTop += pickedRow.getBoundingClientRect().top - visibleTop;
 }
 
 /* [ZeroLabs] 2026-11-17 5:24 PM - added: remember tree or search mode, and grey out Save with no pick */
@@ -10189,6 +10206,8 @@ function setupFolderSearchToggle(panel) {
     if (!stillCurrent) return;
 
     drawFolderTree(state.selectElement, panel, state.options);
+    // [ZeroLabs] 2026-12-21 5:40 PM - added: back from search, show the pick
+    scrollPickedFolderToTop(panel);
   });
 }
 
