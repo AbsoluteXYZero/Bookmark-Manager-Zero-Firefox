@@ -11477,6 +11477,9 @@ async function openInNewTab() {
 }
 
 // Convert bookmark tree to HTML format
+/* [ZeroLabs] 2026-12-21 4:02 AM - fixed: titles and URLs are escaped (see also: Bookmark-Manager-Zero-Chrome/sidepanel.js) */
+// A title such as "How to use <div> tags" went into the file as markup, so an import read the
+// tag as HTML and lost that part of the title.
 function bookmarksToHTML(bookmarkNodes, indent = 0) {
   let html = '';
   const indentStr = '    '.repeat(indent);
@@ -11485,11 +11488,11 @@ function bookmarksToHTML(bookmarkNodes, indent = 0) {
     if (node.url) {
       // It's a bookmark
       const addDate = node.dateAdded ? Math.floor(node.dateAdded / 1000) : '';
-      html += `${indentStr}<DT><A HREF="${node.url}"${addDate ? ` ADD_DATE="${addDate}"` : ''}>${node.title || node.url}</A>\n`;
+      html += `${indentStr}<DT><A HREF="${escapeHtml(node.url)}"${addDate ? ` ADD_DATE="${addDate}"` : ''}>${escapeHtml(node.title || node.url)}</A>\n`;
     } else if (node.children) {
       // It's a folder
       const addDate = node.dateAdded ? Math.floor(node.dateAdded / 1000) : '';
-      html += `${indentStr}<DT><H3${addDate ? ` ADD_DATE="${addDate}"` : ''}>${node.title || 'Untitled Folder'}</H3>\n`;
+      html += `${indentStr}<DT><H3${addDate ? ` ADD_DATE="${addDate}"` : ''}>${escapeHtml(node.title || 'Untitled Folder')}</H3>\n`;
       html += `${indentStr}<DL><p>\n`;
       html += bookmarksToHTML(node.children, indent + 1);
       html += `${indentStr}</DL><p>\n`;
