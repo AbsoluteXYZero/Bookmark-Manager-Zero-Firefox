@@ -1,6 +1,11 @@
 ## Changelog
 
-### v6.8 (Current)
+### v6.9 (Current)
+
+**Fixes:**
+- **Exported files keep every title** - A bookmark or folder title with special characters, such as `<div>`, went into the exported file as code. An import could then lose part of the title, or lose or move the bookmarks after it. Titles and URLs are now written correctly.
+
+### v6.8
 
 **Changes:**
 - **Long folder paths are easier to read** - In the folder search results, a path that only fits at a very small size now shows at full size and scrolls in a loop while you hover over its row, and while its row is picked. At rest it still fits on its line.
