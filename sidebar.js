@@ -5894,8 +5894,79 @@ async function openBookmarkUrl(url, openInNewTab = false) {
   }
 }
 
+/* [ZeroLabs] 2026-12-23 12:11 PM - added: delayed, batched search result drawing (see also: Chrome sidepanel.js, Website sidebar-adapted.js) */
+// Every keystroke used to redraw the whole list before the browser could show
+// the typed letter. The first letters match most of a library, because the URL is
+// searched too, and each row costs an HTML parse and about ten listeners. The
+// draw now waits for a pause in typing and adds the rows in short batches, so a
+// keystroke can always get in between two batches and cancel the rest.
+const SEARCH_RENDER_DELAY_MS = 150;
+const SEARCH_BATCH_TIME_MS = 12;
+
+let searchRenderTimer = null;
+let searchBatchTimer = null;
+let searchBatchJobs = [];
+let isBatchedRender = false;
+
+function cancelPendingSearchRender() {
+  clearTimeout(searchRenderTimer);
+  clearTimeout(searchBatchTimer);
+  searchRenderTimer = null;
+  searchBatchTimer = null;
+  searchBatchJobs = [];
+}
+
+function scheduleSearchRender() {
+  cancelPendingSearchRender();
+  searchRenderTimer = setTimeout(renderSearchResults, SEARCH_RENDER_DELAY_MS);
+}
+
+// Draws the cards and the root folders at once. The contents of open folders go
+// into searchBatchJobs (see createFolderElement) and are drawn by the batches.
+function renderSearchResults() {
+  isBatchedRender = true;
+  try {
+    renderBookmarks();
+  } finally {
+    isBatchedRender = false;
+  }
+
+  // The last job is drawn first, so reverse the root folders to start at the top
+  searchBatchJobs.reverse();
+  drawSearchBatch();
+}
+
+function drawSearchBatch() {
+  searchBatchTimer = null;
+  const deadline = performance.now() + SEARCH_BATCH_TIME_MS;
+
+  isBatchedRender = true;
+  try {
+    while (searchBatchJobs.length > 0 && performance.now() < deadline) {
+      const job = searchBatchJobs[searchBatchJobs.length - 1];
+      if (job.nextIndex >= job.nodes.length) {
+        searchBatchJobs.pop();
+        continue;
+      }
+
+      const node = job.nodes[job.nextIndex];
+      job.nextIndex += 1;
+      // An open subfolder adds its own job on top, so its rows come next
+      renderNodes([node], job.container);
+    }
+  } finally {
+    isBatchedRender = false;
+  }
+
+  if (searchBatchJobs.length > 0) {
+    searchBatchTimer = setTimeout(drawSearchBatch, 0);
+  }
+}
+
 // Render bookmarks
 function renderBookmarks() {
+  cancelPendingSearchRender();
+
   /* [ZeroLabs] 2026-11-04 11:54 AM - added: apply expansion to new results (see also: Chrome sidepanel.js, Website sidebar-adapted.js) */
   syncSearchFolderView();
 
@@ -7049,7 +7120,12 @@ function createFolderElement(folder) {
   // Render children if expanded
   if (isExpanded && folder.children) {
     const childContainer = folderDiv.querySelector('.folder-children');
-    renderNodes(folder.children, childContainer, folder.id);
+    /* [ZeroLabs] 2026-12-23 12:11 PM - edited: search results queue their rows */
+    if (isBatchedRender) {
+      searchBatchJobs.push({ nodes: folder.children, container: childContainer, nextIndex: 0 });
+    } else {
+      renderNodes(folder.children, childContainer, folder.id);
+    }
   }
 
   return folderDiv;
@@ -13129,7 +13205,8 @@ function setupEventListeners() {
   searchInput.addEventListener('input', (e) => {
     searchTerm = e.target.value;
     updateSearchClear();
-    renderBookmarks();
+    /* [ZeroLabs] 2026-12-23 12:11 PM - edited: draw after a typing pause */
+    scheduleSearchRender();
     saveSessionStateDebounced();
   });
 

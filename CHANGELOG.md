@@ -1,6 +1,12 @@
 ## Changelog
 
-### v6.9 (Current)
+### v7.0 (Current)
+
+**Changes:**
+- **Typing in the search box is no longer delayed** - On large libraries, each letter could take a while to appear, because every letter redrew the full list first. BMZ now waits for a short pause in your typing, then shows the results. Long result lists fill in from the top while you keep typing.
+- **Folder pickers open at the picked folder** - When a folder is already picked, the folder tree now opens with that folder at the top of the box, or as close to the top as the list allows.
+
+### v6.9
 
 **Fixes:**
 - **Exported files keep every title** - A bookmark or folder title with special characters, such as `<div>`, went into the exported file as code. An import could then lose part of the title, or lose or move the bookmarks after it. Titles and URLs are now written correctly.
